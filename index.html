@@ -94,6 +94,46 @@
     line-height:1.6;
   }
 
+  .meta{
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    gap:10px;
+  }
+
+  .icon-btn{
+    flex:none;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:34px;
+    height:34px;
+    padding:0;
+    color:var(--ink-soft);
+    background:var(--card);
+    border:1px solid var(--line-strong);
+    border-radius:50%;
+    transition:color .15s ease, border-color .15s ease, background .15s ease;
+  }
+
+  .icon-btn:hover{
+    color:var(--accent-deep);
+    border-color:var(--accent);
+    background:#fff;
+  }
+
+  .icon-btn svg{
+    width:17px;
+    height:17px;
+    display:block;
+  }
+
+  .icon-btn .mute{display:none;}
+
+  .icon-btn[aria-pressed="false"] .wave{display:none;}
+  .icon-btn[aria-pressed="false"] .mute{display:block;}
+  .icon-btn[aria-pressed="false"]{color:#95a5b6;}
+
   .stamp{
     flex:none;
     padding:10px 14px;
@@ -395,6 +435,7 @@
       gap:28px;
     }
     .board-wrap{max-width:620px;}
+    .meta{align-items:flex-start;}
     .stamp{text-align:left;}
   }
 
@@ -424,9 +465,23 @@
       <h1>Sopa de letras<br><em>de derivadas</em></h1>
       <p class="lead">Encuentra las palabras escondidas en la cuadrícula. Cada una pertenece a uno de los tres temas y no hace falta resolver ningún cálculo.</p>
     </div>
-    <div class="stamp">
-      <b>14 palabras</b>
-      Reglas · Familias · Cadena
+    <div class="meta">
+      <button id="soundBtn" class="icon-btn" type="button" aria-pressed="true" aria-label="Silenciar el sonido" title="Silenciar el sonido">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9.5h3.3L12 5.6v12.8l-4.7-3.9H4z"/>
+          <g class="wave">
+            <path d="M15.6 9.2a4.2 4.2 0 0 1 0 5.6"/>
+            <path d="M18.2 6.7a7.8 7.8 0 0 1 0 10.6"/>
+          </g>
+          <g class="mute">
+            <path d="M16 9.6l4 4.8M20 9.6l-4 4.8"/>
+          </g>
+        </svg>
+      </button>
+      <div class="stamp">
+        <b>14 palabras</b>
+        Reglas · Familias · Cadena
+      </div>
     </div>
   </header>
 
@@ -479,7 +534,6 @@
 
       <div class="actions">
         <button type="button" class="primary" id="newBtn">Nueva sopa</button>
-        <button type="button" id="solveBtn">Ver solución</button>
       </div>
 
       <p class="notice" id="notice" role="status" aria-live="polite" hidden></p>
@@ -488,7 +542,7 @@
   </main>
 
   <footer class="credits">
-    <span>Jorge Villamar</span>
+    <span>Jorge Villamar · Mauro Chinlle · Norka Mideros · Bruce Balarezo</span>
     <span>Universidad Bolivariana del Ecuador · Reglas de la derivación, trigonométricas, exponenciales y logarítmicas, y regla de la cadena</span>
   </footer>
 
@@ -525,7 +579,178 @@
   const totalEl    = document.getElementById("totalCount");
   const noticeEl   = document.getElementById("notice");
   const newBtn     = document.getElementById("newBtn");
-  const solveBtn   = document.getElementById("solveBtn");
+  const soundBtn   = document.getElementById("soundBtn");
+
+  /* ---------------- Audio (efectos y música de ambiente) ---------------- */
+  const AUDIO = (function(){
+    let ctx = null, master = null, musicBus = null, lp = null;
+    let enabled = true;
+    try { enabled = localStorage.getItem("sopa-derivadas-sonido") !== "off"; } catch(e){}
+
+    let musicOn = false, timer = null, step = 0, nextTime = 0;
+
+    const BPM = 92;
+    const EIGHTH = 60 / BPM / 2;
+    const PATTERN = [0,1,2,3,2,1,0,1];
+    const CHORDS = [
+      { bass:110.00, notes:[440.00, 523.25, 659.25] },  /* La menor */
+      { bass: 87.31, notes:[349.23, 440.00, 523.25] },  /* Fa mayor  */
+      { bass:130.81, notes:[523.25, 659.25, 783.99] },  /* Do mayor  */
+      { bass: 98.00, notes:[392.00, 493.88, 587.33] }   /* Sol mayor */
+    ];
+
+    function ensure(){
+      if(!ctx){
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if(!AC) return null;
+
+        ctx = new AC();
+
+        master = ctx.createGain();
+        master.gain.value = enabled ? 0.85 : 0.0001;
+        master.connect(ctx.destination);
+
+        musicBus = ctx.createGain();
+        musicBus.gain.value = 0.0001;
+        musicBus.connect(master);
+
+        lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = 2400;
+        musicBus.connect(lp);
+        lp.connect(master);
+
+        const delay = ctx.createDelay(1);
+        delay.delayTime.value = 0.36;
+        const feedback = ctx.createGain();
+        feedback.gain.value = 0.3;
+        const wet = ctx.createGain();
+        wet.gain.value = 0.18;
+        lp.connect(delay);
+        delay.connect(feedback);
+        feedback.connect(delay);
+        delay.connect(wet);
+        wet.connect(master);
+      }
+      if(ctx.state === "suspended") ctx.resume();
+      return ctx;
+    }
+
+    function toneAt(freq, when, dur, type, level){
+      const c = ctx;
+      if(!c) return;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(freq, when);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(level, when + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(when);
+      osc.stop(when + dur + 0.05);
+    }
+
+    function tone(freq, delay, dur, type, level){
+      if(!enabled) return;
+      const c = ensure();
+      if(!c) return;
+      toneAt(freq, c.currentTime + delay, dur, type, level);
+    }
+
+    function musicNote(freq, when, dur, type, level){
+      const c = ctx;
+      if(!c) return;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, when);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(level, when + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      osc.connect(g);
+      g.connect(musicBus);
+      osc.start(when);
+      osc.stop(when + dur + 0.05);
+    }
+
+    function playStep(s, when){
+      const chord = CHORDS[Math.floor(s / 8) % CHORDS.length];
+      const pos = s % 8;
+
+      if(pos === 0){
+        musicNote(chord.bass, when, 2.5, "triangle", 0.085);
+        musicNote(chord.notes[2] * 2, when, 2.0, "sine", 0.024);
+      }
+
+      const n = chord.notes[PATTERN[pos] % chord.notes.length];
+      musicNote(n, when, 0.3, "square", 0.032);
+      if(pos === 4) musicNote(n * 0.5, when, 0.55, "triangle", 0.022);
+    }
+
+    function tick(){
+      if(!ctx || !musicOn) return;
+      while(nextTime < ctx.currentTime + 0.35){
+        playStep(step, nextTime);
+        nextTime += EIGHTH;
+        step = (step + 1) % 32;
+      }
+    }
+
+    function startMusic(){
+      if(!enabled || musicOn) return;
+      const c = ensure();
+      if(!c) return;
+
+      musicOn = true;
+      step = 0;
+      nextTime = c.currentTime + 0.12;
+      musicBus.gain.cancelScheduledValues(c.currentTime);
+      musicBus.gain.setValueAtTime(0.0001, c.currentTime);
+      musicBus.gain.exponentialRampToValueAtTime(0.9, c.currentTime + 2.6);
+
+      clearInterval(timer);
+      timer = setInterval(tick, 100);
+      tick();
+    }
+
+    function stopMusic(){
+      if(!ctx || !musicOn) return;
+      musicBus.gain.cancelScheduledValues(ctx.currentTime);
+      musicBus.gain.setValueAtTime(Math.max(0.0001, musicBus.gain.value), ctx.currentTime);
+      musicBus.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+      clearInterval(timer);
+      timer = null;
+      musicOn = false;
+    }
+
+    return {
+      isOn: function(){ return enabled; },
+      startMusic: startMusic,
+      toggle: function(){
+        enabled = !enabled;
+        try { localStorage.setItem("sopa-derivadas-sonido", enabled ? "on" : "off"); } catch(e){}
+        if(!ctx) return enabled;
+        master.gain.cancelScheduledValues(ctx.currentTime);
+        master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), ctx.currentTime);
+        master.gain.linearRampToValueAtTime(enabled ? 0.85 : 0.0001, ctx.currentTime + 0.25);
+        if(enabled) startMusic(); else stopMusic();
+        return enabled;
+      },
+      click: function(){ tone(520, 0, 0.05, "sine", 0.14); },
+      pick:  function(){ tone(392, 0, 0.04, "sine", 0.08); },
+      found: function(){ tone(880, 0, 0.16, "triangle", 0.3); tone(1318.5, 0.085, 0.26, "sine", 0.22); },
+      wrong: function(){ tone(150, 0, 0.15, "square", 0.16); tone(112, 0.05, 0.18, "square", 0.12); },
+      win: function(){
+        [523.25, 659.25, 783.99, 1046.5].forEach(function(f, i){
+          tone(f, i * 0.115, 0.32, "triangle", 0.2);
+        });
+      }
+    };
+  })();
+
+  window.addEventListener("pointerdown", function(){ AUDIO.startMusic(); }, { once:true });
 
   let grid, placements, cellEls = [];
   let found = 0, finished = false;
@@ -600,10 +825,49 @@
       }
     }
 
-    for(let r=0;r<N;r++){
-      for(let c=0;c<N;c++){
-        if(!grid[r][c]) grid[r][c] = FILL[Math.floor(Math.random()*FILL.length)];
+    const base = grid.map(row => row.slice());
+
+    function fillRandom(){
+      for(let r=0;r<N;r++){
+        for(let c=0;c<N;c++){
+          grid[r][c] = base[r][c] || FILL[Math.floor(Math.random()*FILL.length)];
+        }
       }
+    }
+
+    function hasAccidentalWord(){
+      for(const item of WORDS){
+        const word = item.w;
+        for(const dir of DIRS){
+          const dr = dir[0], dc = dir[1];
+          for(let r=0;r<N;r++){
+            for(let c=0;c<N;c++){
+              const rEnd = r + dr*(word.length-1);
+              const cEnd = c + dc*(word.length-1);
+              if(rEnd < 0 || rEnd >= N || cEnd < 0 || cEnd >= N) continue;
+
+              let match = true;
+              const cells = [];
+              for(let i=0;i<word.length;i++){
+                const rr = r+dr*i, cc = c+dc*i;
+                if(grid[rr][cc] !== word[i]){ match = false; break; }
+                cells.push(rr*N + cc);
+              }
+              if(!match) continue;
+
+              const intended = placements.find(p => p.word === word);
+              if(!intended || !sameCells(intended.cells, cells)) return true;
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    /* Evita que el relleno aleatorio forme sin querer una palabra de la lista. */
+    for(let tries=0; tries<80; tries++){
+      fillRandom();
+      if(!hasAccidentalWord()) break;
     }
   }
 
@@ -698,21 +962,24 @@
 
     if(found === placements.length){
       win();
+    } else {
+      AUDIO.found();
     }
   }
 
   function invalid(){
     clearPath();
     pending = null;
+    AUDIO.wrong();
     board.classList.add("shake");
     setTimeout(() => board.classList.remove("shake"), 320);
   }
 
   function win(){
     finished = true;
+    AUDIO.win();
     noticeEl.hidden = false;
     noticeEl.textContent = "Sopa resuelta. Encontraste las catorce palabras de los tres temas.";
-    solveBtn.disabled = true;
   }
 
   function reset(){
@@ -724,7 +991,6 @@
     path = [];
 
     foundEl.textContent = "0";
-    solveBtn.disabled = false;
     noticeEl.hidden = true;
     noticeEl.textContent = "";
     document.querySelectorAll(".words li").forEach(li => li.classList.remove("found"));
@@ -747,6 +1013,7 @@
     if(!target) return;
 
     e.preventDefault();
+    AUDIO.pick();
 
     const i = Number(target.dataset.i);
     anchor = (pending !== null) ? pending : i;
@@ -805,33 +1072,29 @@
   });
 
   /* ---------------- Controles ---------------- */
-  solveBtn.addEventListener("click", function(){
-    if(finished) return;
-    placements.forEach(function(p){
-      if(p.done) return;
-      p.done = true;
-      p.cells.forEach(i => cellEls[i].classList.add("found"));
-      const li = document.querySelector('.words li[data-word="' + p.word + '"]');
-      if(li) li.classList.add("found");
-    });
-
-    found = placements.length;
-    foundEl.textContent = String(found);
-    finished = true;
-    pending = null;
-    anchor = null;
-    dragging = false;
-    clearPath();
-
-    solveBtn.disabled = true;
-    noticeEl.hidden = false;
-    noticeEl.textContent = "Solución mostrada. Las catorce palabras están marcadas en azul.";
-  });
-
   newBtn.addEventListener("click", function(){
+    AUDIO.click();
     reset();
     requestAnimationFrame(fitFont);
   });
+
+  soundBtn.addEventListener("click", function(){
+    const on = AUDIO.toggle();
+    soundBtn.setAttribute("aria-pressed", String(on));
+    const label = on ? "Silenciar el sonido" : "Activar el sonido";
+    soundBtn.setAttribute("aria-label", label);
+    soundBtn.title = label;
+    if(on){
+      AUDIO.click();
+      AUDIO.startMusic();
+    }
+  });
+
+  if(!AUDIO.isOn()){
+    soundBtn.setAttribute("aria-pressed","false");
+    soundBtn.setAttribute("aria-label","Activar el sonido");
+    soundBtn.title = "Activar el sonido";
+  }
 
   reset();
 })();
