@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sopa de letras: derivadas</title>
+<meta name="description" content="Sopa de letras conceptual sobre las reglas de la derivación, las derivadas trigonométricas, exponenciales y logarítmicas, y la regla de la cadena.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#e8eef4;
+    --card:#f8fbfd;
+    --ink:#0f1c2a;
+    --ink-soft:#526174;
+    --line:#c8d5e2;
+    --line-strong:#9fb3c8;
+    --accent:#1f5fbf;
+    --accent-deep:#174b9b;
+    --accent-soft:rgba(31,95,191,.14);
+    --found:#c7dcf8;
+    --found-ink:#11315c;
+  }
+
+  *{box-sizing:border-box;}
+
+  html{min-height:100%;}
+
+  body{
+    margin:0;
+    min-height:100vh;
+    padding:clamp(20px,4vw,48px) clamp(16px,4vw,40px) 36px;
+    color:var(--ink);
+    font-family:"Nunito Sans","Segoe UI",system-ui,sans-serif;
+    background-color:var(--paper);
+    background-image:
+      linear-gradient(rgba(31,95,191,.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(31,95,191,.055) 1px, transparent 1px);
+    background-size:28px 28px;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .page{max-width:1120px;margin:0 auto;}
+
+  /* ---------- Encabezado ---------- */
+  .masthead{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:20px;
+    padding-bottom:22px;
+    border-bottom:2px solid var(--ink);
+  }
+
+  .kicker{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin:0 0 12px;
+    color:var(--accent);
+    font-size:.82rem;
+    font-weight:800;
+    letter-spacing:.04em;
+  }
+
+  .kicker::before{
+    content:"";
+    width:28px;
+    height:3px;
+    background:var(--accent);
+    flex:none;
+  }
+
+  h1{
+    margin:0;
+    font-size:clamp(2.25rem,5vw,3.5rem);
+    font-weight:800;
+    line-height:1.02;
+    letter-spacing:-.03em;
+  }
+
+  h1 em{
+    font-style:normal;
+    color:var(--accent);
+  }
+
+  .lead{
+    max-width:64ch;
+    margin:14px 0 0;
+    color:var(--ink-soft);
+    font-size:1.02rem;
+    line-height:1.6;
+  }
+
+  .stamp{
+    flex:none;
+    padding:10px 14px;
+    border:1px solid var(--line-strong);
+    border-radius:4px;
+    color:var(--ink-soft);
+    font-size:.78rem;
+    font-weight:600;
+    line-height:1.5;
+    text-align:right;
+    background:rgba(248,251,253,.6);
+  }
+
+  .stamp b{
+    display:block;
+    color:var(--ink);
+    font-weight:800;
+  }
+
+  /* ---------- Disposición principal ---------- */
+  .layout{
+    display:grid;
+    grid-template-columns:minmax(0,620px) minmax(280px,360px);
+    justify-content:space-between;
+    gap:clamp(24px,4vw,56px);
+    align-items:start;
+    margin-top:clamp(24px,3.5vw,38px);
+  }
+
+  /* ---------- Tablero ---------- */
+  .board-wrap{max-width:620px;}
+
+  .board{
+    --n:15;
+    --cell-font:18px;
+    display:grid;
+    grid-template-columns:repeat(var(--n),1fr);
+    gap:2px;
+    aspect-ratio:1/1;
+    padding:10px;
+    background:var(--card);
+    border:1px solid var(--line-strong);
+    border-radius:8px;
+    box-shadow:0 1px 0 rgba(15,28,42,.05);
+    touch-action:none;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+
+  .cell{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    aspect-ratio:1/1;
+    color:var(--ink);
+    font-size:var(--cell-font);
+    font-weight:700;
+    line-height:1;
+    border-radius:4px;
+    cursor:pointer;
+    transition:background .12s ease, color .12s ease, box-shadow .12s ease;
+  }
+
+  .cell:hover{background:rgba(31,95,191,.07);}
+
+  .cell.sel{
+    background:var(--accent-soft);
+    color:var(--accent-deep);
+    box-shadow:inset 0 0 0 1.5px var(--accent);
+  }
+
+  .cell.found{
+    background:var(--found);
+    color:var(--found-ink);
+    box-shadow:inset 0 0 0 1px rgba(31,95,191,.38);
+    font-weight:800;
+  }
+
+  .cell.found.sel{
+    background:var(--accent);
+    color:#fff;
+    box-shadow:inset 0 0 0 1.5px var(--accent-deep);
+  }
+
+  .board.shake{animation:shake .28s ease;}
+
+  @keyframes shake{
+    25%{transform:translateX(-4px);}
+    75%{transform:translateX(4px);}
+  }
+
+  .usage{
+    margin:12px 2px 0;
+    color:var(--ink-soft);
+    font-size:.8rem;
+    line-height:1.55;
+  }
+
+  /* ---------- Panel de palabras ---------- */
+  .panel{
+    padding-top:2px;
+    border-top:2px solid var(--ink);
+  }
+
+  .panel-head{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:12px;
+  }
+
+  .panel-head h2{
+    margin:0;
+    font-size:1.3rem;
+    font-weight:800;
+    letter-spacing:-.01em;
+  }
+
+  .count{
+    margin:0;
+    color:var(--ink-soft);
+    font-size:.84rem;
+    font-weight:600;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+  }
+
+  .count b{
+    color:var(--ink);
+    font-weight:800;
+  }
+
+  .groups{margin-top:2px;}
+
+  .group{
+    padding:14px 0 13px;
+    border-bottom:1px solid var(--line);
+  }
+
+  .group h3{
+    display:flex;
+    align-items:baseline;
+    gap:9px;
+    margin:0 0 9px;
+    color:var(--ink-soft);
+    font-size:.82rem;
+    font-weight:700;
+    line-height:1.35;
+  }
+
+  .group h3 .num{
+    flex:none;
+    color:var(--accent);
+    font-size:.74rem;
+    font-weight:800;
+    letter-spacing:.04em;
+    font-variant-numeric:tabular-nums;
+  }
+
+  .words{
+    display:flex;
+    flex-wrap:wrap;
+    gap:5px 14px;
+    margin:0;
+    padding:0;
+    list-style:none;
+  }
+
+  .words li{
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    padding:2px 0;
+    font-size:.86rem;
+    font-weight:700;
+    letter-spacing:.045em;
+    line-height:1.3;
+  }
+
+  .mark{
+    position:relative;
+    flex:none;
+    width:13px;
+    height:13px;
+    border:1.5px solid var(--line-strong);
+    border-radius:2px;
+    transition:background .15s ease, border-color .15s ease;
+  }
+
+  .mark::after{
+    content:"";
+    position:absolute;
+    left:3px;
+    top:0;
+    width:4px;
+    height:8px;
+    border:solid #fff;
+    border-width:0 2px 2px 0;
+    transform:rotate(45deg);
+    opacity:0;
+    transition:opacity .15s ease;
+  }
+
+  .term{
+    transition:color .15s ease;
+  }
+
+  .words li.found .mark{
+    background:var(--accent);
+    border-color:var(--accent);
+  }
+
+  .words li.found .mark::after{opacity:1;}
+
+  .words li.found .term{
+    color:var(--ink-soft);
+    text-decoration:line-through;
+    text-decoration-thickness:2px;
+    text-decoration-color:var(--accent);
+  }
+
+  .actions{
+    display:flex;
+    gap:9px;
+    margin-top:16px;
+  }
+
+  button{
+    flex:1;
+    padding:10px 14px;
+    color:var(--ink);
+    font:inherit;
+    font-size:.86rem;
+    font-weight:800;
+    border:1px solid var(--line-strong);
+    border-radius:4px;
+    background:var(--card);
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease, color .15s ease;
+  }
+
+  button:hover:not(:disabled){
+    color:var(--accent-deep);
+    border-color:var(--accent);
+    background:#fff;
+  }
+
+  button.primary{
+    color:#fff;
+    background:var(--accent);
+    border-color:var(--accent);
+  }
+
+  button.primary:hover:not(:disabled){
+    color:#fff;
+    background:var(--accent-deep);
+    border-color:var(--accent-deep);
+  }
+
+  button:disabled{
+    opacity:.42;
+    cursor:not-allowed;
+  }
+
+  .notice{
+    margin:13px 0 0;
+    padding:10px 12px;
+    color:var(--ink);
+    font-size:.86rem;
+    line-height:1.5;
+    background:var(--accent-soft);
+    border-left:3px solid var(--accent);
+    border-radius:2px;
+  }
+
+  .notice[hidden]{display:none;}
+
+  /* ---------- Pie ---------- */
+  .credits{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:space-between;
+    gap:8px 24px;
+    margin-top:clamp(34px,5vw,54px);
+    padding-top:14px;
+    border-top:1px solid var(--line);
+    color:var(--ink-soft);
+    font-size:.78rem;
+    font-weight:600;
+    line-height:1.5;
+  }
+
+  .credits span:first-child{color:var(--ink);font-weight:800;}
+
+  /* ---------- Responsive ---------- */
+  @media (max-width:880px){
+    .layout{
+      grid-template-columns:minmax(0,1fr);
+      gap:28px;
+    }
+    .board-wrap{max-width:620px;}
+    .stamp{text-align:left;}
+  }
+
+  @media (max-width:480px){
+    body{padding:18px 14px 28px;}
+    .masthead{padding-bottom:18px;}
+    .lead{font-size:.96rem;}
+    .board{padding:6px;gap:1px;border-radius:6px;}
+    .cell{border-radius:3px;}
+    .actions{flex-direction:column;}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{
+      animation:none !important;
+      transition:none !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <div>
+      <p class="kicker">Cálculo · Tres temas</p>
+      <h1>Sopa de letras<br><em>de derivadas</em></h1>
+      <p class="lead">Encuentra las palabras escondidas en la cuadrícula. Cada una pertenece a uno de los tres temas y no hace falta resolver ningún cálculo.</p>
+    </div>
+    <div class="stamp">
+      <b>14 palabras</b>
+      Reglas · Familias · Cadena
+    </div>
+  </header>
+
+  <main class="layout">
+
+    <section class="board-wrap" aria-label="Sopa de letras">
+      <div class="board" id="board" role="grid" aria-label="Cuadrícula de la sopa de letras"></div>
+      <p class="usage">Arrastra con el ratón o desliza el dedo para marcar una palabra. En pantallas táctiles también puedes tocar la primera letra y luego la última.</p>
+    </section>
+
+    <aside class="panel" aria-label="Palabras por encontrar">
+      <div class="panel-head">
+        <h2>Palabras</h2>
+        <p class="count" aria-live="polite"><b id="foundCount">0</b> de <span id="totalCount">14</span></p>
+      </div>
+
+      <div class="groups">
+        <section class="group">
+          <h3><span class="num">01</span><span>Reglas de la derivación</span></h3>
+          <ul class="words">
+            <li data-word="CONSTANTE"><span class="mark" aria-hidden="true"></span><span class="term">CONSTANTE</span></li>
+            <li data-word="POTENCIA"><span class="mark" aria-hidden="true"></span><span class="term">POTENCIA</span></li>
+            <li data-word="SUMA"><span class="mark" aria-hidden="true"></span><span class="term">SUMA</span></li>
+            <li data-word="PRODUCTO"><span class="mark" aria-hidden="true"></span><span class="term">PRODUCTO</span></li>
+            <li data-word="COCIENTE"><span class="mark" aria-hidden="true"></span><span class="term">COCIENTE</span></li>
+          </ul>
+        </section>
+
+        <section class="group">
+          <h3><span class="num">02</span><span>Trigonométricas, exponenciales y logarítmicas</span></h3>
+          <ul class="words">
+            <li data-word="SENO"><span class="mark" aria-hidden="true"></span><span class="term">SENO</span></li>
+            <li data-word="COSENO"><span class="mark" aria-hidden="true"></span><span class="term">COSENO</span></li>
+            <li data-word="TANGENTE"><span class="mark" aria-hidden="true"></span><span class="term">TANGENTE</span></li>
+            <li data-word="EXPONENCIAL"><span class="mark" aria-hidden="true"></span><span class="term">EXPONENCIAL</span></li>
+            <li data-word="LOGARITMO"><span class="mark" aria-hidden="true"></span><span class="term">LOGARITMO</span></li>
+          </ul>
+        </section>
+
+        <section class="group">
+          <h3><span class="num">03</span><span>Regla de la cadena</span></h3>
+          <ul class="words">
+            <li data-word="CADENA"><span class="mark" aria-hidden="true"></span><span class="term">CADENA</span></li>
+            <li data-word="COMPUESTA"><span class="mark" aria-hidden="true"></span><span class="term">COMPUESTA</span></li>
+            <li data-word="INTERNA"><span class="mark" aria-hidden="true"></span><span class="term">INTERNA</span></li>
+            <li data-word="EXTERNA"><span class="mark" aria-hidden="true"></span><span class="term">EXTERNA</span></li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="primary" id="newBtn">Nueva sopa</button>
+        <button type="button" id="solveBtn">Ver solución</button>
+      </div>
+
+      <p class="notice" id="notice" role="status" aria-live="polite" hidden></p>
+    </aside>
+
+  </main>
+
+  <footer class="credits">
+    <span>Jorge Villamar</span>
+    <span>Universidad Bolivariana del Ecuador · Reglas de la derivación, trigonométricas, exponenciales y logarítmicas, y regla de la cadena</span>
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const N = 15;
+
+  const WORDS = [
+    { w:"CONSTANTE" },
+    { w:"POTENCIA" },
+    { w:"SUMA" },
+    { w:"PRODUCTO" },
+    { w:"COCIENTE" },
+    { w:"SENO" },
+    { w:"COSENO" },
+    { w:"TANGENTE" },
+    { w:"EXPONENCIAL" },
+    { w:"LOGARITMO" },
+    { w:"CADENA" },
+    { w:"COMPUESTA" },
+    { w:"INTERNA" },
+    { w:"EXTERNA" }
+  ];
+
+  const DIRS = [[0,1],[1,0],[1,1],[1,-1]];
+  const FILL = "AAAAAAEEEEEEOOOOOOIIIIUUSSSSRRRRRNNNNLLLCCCTTTDDDPPMMBBGGVVQQUUFFFHHJYZXK".split("");
+
+  const board      = document.getElementById("board");
+  const foundEl    = document.getElementById("foundCount");
+  const totalEl    = document.getElementById("totalCount");
+  const noticeEl   = document.getElementById("notice");
+  const newBtn     = document.getElementById("newBtn");
+  const solveBtn   = document.getElementById("solveBtn");
+
+  let grid, placements, cellEls = [];
+  let found = 0, finished = false;
+  let pending = null, anchor = null, dragging = false, path = [];
+
+  /* ---------------- Generación de la cuadrícula ---------------- */
+  function build(){
+    grid = Array.from({length:N}, () => Array(N).fill(""));
+    placements = [];
+
+    const ordered = [...WORDS].sort((a,b) => b.w.length - a.w.length);
+
+    for(const item of ordered){
+      const word = item.w;
+      let placed = false;
+
+      for(let attempt = 0; attempt < 6000 && !placed; attempt++){
+        const dir = DIRS[Math.floor(Math.random()*DIRS.length)];
+        const dr = dir[0], dc = dir[1];
+        const r0 = Math.floor(Math.random()*N);
+        const c0 = Math.floor(Math.random()*N);
+        const rEnd = r0 + dr*(word.length-1);
+        const cEnd = c0 + dc*(word.length-1);
+        if(rEnd < 0 || rEnd >= N || cEnd < 0 || cEnd >= N) continue;
+
+        let ok = true;
+        for(let i=0;i<word.length;i++){
+          const ch = grid[r0+dr*i][c0+dc*i];
+          if(ch && ch !== word[i]){ ok = false; break; }
+        }
+        if(!ok) continue;
+
+        const cells = [];
+        for(let i=0;i<word.length;i++){
+          const r = r0+dr*i, c = c0+dc*i;
+          grid[r][c] = word[i];
+          cells.push(r*N + c);
+        }
+        placements.push({ word: word, cells: cells, done: false });
+        placed = true;
+      }
+
+      /* Respaldo por si el azar no encuentra sitio para una palabra. */
+      if(!placed){
+        for(let r=0;r<N && !placed;r++){
+          for(let c=0;c<N && !placed;c++){
+            for(const dir of DIRS){
+              const dr = dir[0], dc = dir[1];
+              const rEnd = r + dr*(word.length-1);
+              const cEnd = c + dc*(word.length-1);
+              if(rEnd < 0 || rEnd >= N || cEnd < 0 || cEnd >= N) continue;
+
+              let ok = true;
+              for(let i=0;i<word.length;i++){
+                const ch = grid[r+dr*i][c+dc*i];
+                if(ch && ch !== word[i]){ ok = false; break; }
+              }
+              if(!ok) continue;
+
+              const cells = [];
+              for(let i=0;i<word.length;i++){
+                const rr = r+dr*i, cc = c+dc*i;
+                grid[rr][cc] = word[i];
+                cells.push(rr*N + cc);
+              }
+              placements.push({ word: word, cells: cells, done: false });
+              placed = true;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    for(let r=0;r<N;r++){
+      for(let c=0;c<N;c++){
+        if(!grid[r][c]) grid[r][c] = FILL[Math.floor(Math.random()*FILL.length)];
+      }
+    }
+  }
+
+  /* ---------------- Pintado ---------------- */
+  function render(){
+    board.innerHTML = "";
+    cellEls = [];
+
+    for(let r=0;r<N;r++){
+      for(let c=0;c<N;c++){
+        const el = document.createElement("div");
+        el.className = "cell";
+        el.dataset.i = String(r*N + c);
+        el.textContent = grid[r][c];
+        el.setAttribute("role","gridcell");
+        board.appendChild(el);
+        cellEls.push(el);
+      }
+    }
+
+    requestAnimationFrame(fitFont);
+  }
+
+  function fitFont(){
+    if(!cellEls.length) return;
+    const w = cellEls[0].clientWidth;
+    if(!w) return;
+    board.style.setProperty("--cell-font", Math.max(9, Math.round(w*0.58)) + "px");
+  }
+
+  function paintPath(){
+    cellEls.forEach(el => el.classList.remove("sel"));
+    path.forEach(i => cellEls[i].classList.add("sel"));
+  }
+
+  function clearPath(){
+    cellEls.forEach(el => el.classList.remove("sel"));
+    path = [];
+  }
+
+  /* ---------------- Geometría ---------------- */
+  function linePath(a, b){
+    const r1 = Math.floor(a/N), c1 = a%N;
+    const r2 = Math.floor(b/N), c2 = b%N;
+    const dr = r2 - r1, dc = c2 - c1;
+
+    if(dr !== 0 && dc !== 0 && Math.abs(dr) !== Math.abs(dc)) return null;
+
+    const steps = Math.max(Math.abs(dr), Math.abs(dc));
+    if(steps === 0) return [a];
+
+    const sr = Math.sign(dr), sc = Math.sign(dc);
+    const out = [];
+    for(let k=0;k<=steps;k++){
+      out.push((r1+sr*k)*N + (c1+sc*k));
+    }
+    return out;
+  }
+
+  function sameCells(a, b){
+    if(a.length !== b.length) return false;
+    let straight = true, reversed = true;
+    for(let k=0;k<a.length;k++){
+      if(a[k] !== b[k]) straight = false;
+      if(a[k] !== b[b.length-1-k]) reversed = false;
+    }
+    return straight || reversed;
+  }
+
+  /* ---------------- Juego ---------------- */
+  function attempt(a, b){
+    const cells = linePath(a, b);
+    if(!cells) return invalid();
+
+    const word = cells.map(i => grid[Math.floor(i/N)][i%N]).join("");
+
+    const hit = placements.find(function(p){
+      if(p.done) return false;
+      return p.word === word && sameCells(p.cells, cells);
+    });
+
+    if(!hit) return invalid();
+
+    hit.done = true;
+    hit.cells.forEach(i => cellEls[i].classList.add("found"));
+
+    const li = document.querySelector('.words li[data-word="' + hit.word + '"]');
+    if(li) li.classList.add("found");
+
+    found++;
+    foundEl.textContent = String(found);
+
+    if(found === placements.length){
+      win();
+    }
+  }
+
+  function invalid(){
+    clearPath();
+    pending = null;
+    board.classList.add("shake");
+    setTimeout(() => board.classList.remove("shake"), 320);
+  }
+
+  function win(){
+    finished = true;
+    noticeEl.hidden = false;
+    noticeEl.textContent = "Sopa resuelta. Encontraste las catorce palabras de los tres temas.";
+    solveBtn.disabled = true;
+  }
+
+  function reset(){
+    found = 0;
+    finished = false;
+    pending = null;
+    anchor = null;
+    dragging = false;
+    path = [];
+
+    foundEl.textContent = "0";
+    solveBtn.disabled = false;
+    noticeEl.hidden = true;
+    noticeEl.textContent = "";
+    document.querySelectorAll(".words li").forEach(li => li.classList.remove("found"));
+
+    build();
+    render();
+    totalEl.textContent = String(placements.length);
+  }
+
+  /* ---------------- Eventos del tablero ---------------- */
+  function cellFromPoint(x, y){
+    const el = document.elementFromPoint(x, y);
+    const cell = el && el.closest ? el.closest(".cell") : null;
+    return cell ? Number(cell.dataset.i) : null;
+  }
+
+  board.addEventListener("pointerdown", function(e){
+    if(dragging || finished) return;
+    const target = e.target.closest ? e.target.closest(".cell") : null;
+    if(!target) return;
+
+    e.preventDefault();
+
+    const i = Number(target.dataset.i);
+    anchor = (pending !== null) ? pending : i;
+    pending = null;
+    dragging = true;
+
+    const fromAnchor = linePath(anchor, i);
+    path = fromAnchor || [anchor];
+    paintPath();
+  });
+
+  board.addEventListener("pointermove", function(e){
+    if(!dragging || anchor === null) return;
+    const i = cellFromPoint(e.clientX, e.clientY);
+    if(i === null) return;
+
+    const cells = linePath(anchor, i);
+    if(!cells) return;
+    path = cells;
+    paintPath();
+  });
+
+  window.addEventListener("pointerup", function(e){
+    if(!dragging) return;
+    dragging = false;
+
+    if(finished || !path.length){
+      clearPath();
+      anchor = null;
+      pending = null;
+      return;
+    }
+
+    if(path.length > 1){
+      const a = path[0];
+      const b = path[path.length-1];
+      clearPath();
+      anchor = null;
+      attempt(a, b);
+    } else {
+      pending = path[0];
+      anchor = null;
+      paintPath();
+    }
+  });
+
+  window.addEventListener("pointercancel", function(){
+    dragging = false;
+    anchor = null;
+    if(!finished) clearPath();
+    pending = null;
+  });
+
+  window.addEventListener("resize", function(){
+    requestAnimationFrame(fitFont);
+  });
+
+  /* ---------------- Controles ---------------- */
+  solveBtn.addEventListener("click", function(){
+    if(finished) return;
+    placements.forEach(function(p){
+      if(p.done) return;
+      p.done = true;
+      p.cells.forEach(i => cellEls[i].classList.add("found"));
+      const li = document.querySelector('.words li[data-word="' + p.word + '"]');
+      if(li) li.classList.add("found");
+    });
+
+    found = placements.length;
+    foundEl.textContent = String(found);
+    finished = true;
+    pending = null;
+    anchor = null;
+    dragging = false;
+    clearPath();
+
+    solveBtn.disabled = true;
+    noticeEl.hidden = false;
+    noticeEl.textContent = "Solución mostrada. Las catorce palabras están marcadas en azul.";
+  });
+
+  newBtn.addEventListener("click", function(){
+    reset();
+    requestAnimationFrame(fitFont);
+  });
+
+  reset();
+})();
+</script>
+</body>
+</html>
